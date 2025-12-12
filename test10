@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>학교 주식 모의투자 (12/17 ~ 12/19)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f3f4f6; }
+        .market-open { color: #16a34a; font-weight: 700; }
+        .market-closed { color: #dc2626; font-weight: 700; }
+        .price-up { color: #dc2626; } /* 한국장: 상승=빨강 */
+        .price-down { color: #2563eb; } /* 한국장: 하락=파랑 */
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .news-flash { animation: flash 2s infinite; }
+        @keyframes flash { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- 로그인 화면 -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md border border-gray-100">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-indigo-700 mb-2">📈 학교 모의투자</h1>
+                <p class="text-gray-500 text-sm">12월 17일 ~ 19일 (09:00 - 15:30)</p>
+            </div>
+            
+            <form id="login-form" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">이름</label>
+                    <input type="text" id="login-name" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" placeholder="본인 성명 (예: 홍길동)" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">학교 이메일 (ID)</label>
+                    <input type="email" id="login-email" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" placeholder="예: id@pess.cnehs.kr" required>
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg shadow-lg transition transform hover:scale-[1.02] active:scale-[0.98]">
+                    로그인 및 접속
+                </button>
+            </form>
+            <p id="login-msg" class="mt-4 text-center text-sm font-medium text-red-500 min-h-[20px]"></p>
+            
+            <div class="mt-6 pt-4 border-t border-gray-100 text-xs text-gray-400 text-center">
+                <p>학교 도메인(@pess.cnehs.kr) 이메일로 로그인하세요.</p>
+                <p>문의: 경제 동아리 운영진</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 메인 게임 화면 -->
+    <div id="game-screen" class="hidden min-h-screen flex flex-col">
+        <!-- 상단 네비게이션 -->
+        <header class="bg-white shadow-sm sticky top-0 z-20">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <h1 class="text-xl font-bold text-gray-800 hidden sm:block">모의투자</h1>
+                    <span id="market-status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-500">장 준비 중</span>
+                    <span id="simulation-time" class="text-sm font-mono text-gray-600">--일차 00:00</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-right">
+                        <p id="user-name-display" class="text-sm font-bold text-gray-800">사용자</p>
+                        <p id="user-role-display" class="text-xs text-gray-500">학생</p>
+                    </div>
+                    <button onclick="logout()" class="text-xs text-gray-400 hover:text-red-500 underline">로그아웃</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 메인 컨텐츠 -->
+        <main class="flex-grow max-w-7xl mx-auto w-full p-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- 좌측: 내 자산 및 포트폴리오 (4칸) -->
+            <section class="lg:col-span-4 space-y-6">
+                <!-- 자산 현황 카드 -->
+                <div class="bg-white rounded-xl shadow-lg p-6 border-t-4 border-indigo-500">
+                    <h2 class="text-lg font-bold text-gray-700 mb-4">내 자산 현황</h2>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-end">
+                            <span class="text-gray-500 text-sm">총 평가 자산</span>
+                            <span id="total-asset" class="text-2xl font-bold text-gray-900">50,000,000</span>
+                        </div>
+                        <div class="flex justify-between items-end border-t pt-2">
+                            <span class="text-gray-500 text-sm">보유 현금</span>
+                            <span id="cash-balance" class="text-lg font-semibold text-gray-700">50,000,000</span>
+                        </div>
+                        <div class="flex justify-between items-end">
+                            <span class="text-gray-500 text-sm">투자 손익</span>
+                            <span id="total-profit" class="text-lg font-semibold text-gray-500">0 (0.00%)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 보유 종목 리스트 -->
+                <div class="bg-white rounded-xl shadow p-6 h-[500px] flex flex-col">
+                    <h2 class="text-lg font-bold text-gray-700 mb-4">보유 종목</h2>
+                    <div id="portfolio-list" class="flex-grow overflow-y-auto space-y-2 pr-2 scrollbar-hide">
+                        <!-- JS로 렌더링 -->
+                        <div class="text-center text-gray-400 py-10">보유 중인 주식이 없습니다.</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 중앙/우측: 주식 시장 및 뉴스 (8칸) -->
+            <section class="lg:col-span-8 space-y-6">
+                
+                <!-- 실시간 뉴스 티커 -->
+                <div class="bg-gray-800 text-white rounded-lg p-3 shadow flex items-center overflow-hidden">
+                    <span class="bg-red-600 text-xs font-bold px-2 py-1 rounded mr-3 flex-shrink-0 animate-pulse">BREAKING</span>
+                    <div class="overflow-hidden relative w-full h-6">
+                        <div id="news-ticker" class="absolute whitespace-nowrap">
+                            장 시작 대기 중입니다... 뉴스가 발생하면 이곳에 표시됩니다.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 주식 시세 목록 -->
+                <div class="bg-white rounded-xl shadow-lg flex flex-col h-[600px]">
+                    <div class="p-4 border-b flex justify-between items-center bg-gray-50 rounded-t-xl">
+                        <h2 class="text-lg font-bold text-gray-700">KOSPI 주요 종목 (37개)</h2>
+                        <span class="text-xs text-gray-500">* 3초 단위 실시간 변동</span>
+                    </div>
+                    
+                    <!-- 헤더 -->
+                    <div class="grid grid-cols-12 gap-2 px-4 py-2 bg-gray-100 text-xs font-bold text-gray-500">
+                        <div class="col-span-4">종목명</div>
+                        <div class="col-span-3 text-right">현재가</div>
+                        <div class="col-span-3 text-right">등락률</div>
+                        <div class="col-span-2 text-center">주문</div>
+                    </div>
+
+                    <!-- 리스트 영역 -->
+                    <div id="stock-list" class="flex-grow overflow-y-auto divide-y divide-gray-100">
+                        <!-- JS로 렌더링 -->
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 관리자 컨트롤 패널 (교직원만 보임) -->
+        <div id="admin-panel" class="hidden fixed bottom-4 right-4 bg-gray-900 text-white p-4 rounded-xl shadow-2xl z-50 opacity-90 hover:opacity-100 transition">
+            <h3 class="font-bold text-yellow-400 mb-2">⚡ 관리자 컨트롤</h3>
+            <div class="space-y-2 text-xs">
+                <button onclick="adminFunc('start')" class="w-full bg-green-600 hover:bg-green-700 py-2 rounded">시뮬레이션 시작 (1일차)</button>
+                <button onclick="adminFunc('nextDay')" class="w-full bg-blue-600 hover:bg-blue-700 py-2 rounded">다음 날로 강제 이동</button>
+                <button onclick="adminFunc('reset')" class="w-full bg-red-600 hover:bg-red-700 py-2 rounded">데이터 초기화</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 매수/매도 모달 -->
+    <div id="trade-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all scale-100">
+            <div class="p-6">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 id="modal-stock-name" class="text-xl font-bold text-gray-900">삼성전자</h3>
+                        <p id="modal-stock-code" class="text-xs text-gray-500">005930</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">✕</button>
+                </div>
+
+                <div class="flex items-center justify-between mb-6">
+                    <span class="text-sm text-gray-600">현재가</span>
+                    <span id="modal-price" class="text-2xl font-bold text-indigo-600">70,000</span>
+                </div>
+
+                <!-- 탭 -->
+                <div class="flex mb-4 bg-gray-100 p-1 rounded-lg">
+                    <button onclick="setTradeType('buy')" id="tab-buy" class="flex-1 py-2 rounded-md text-sm font-bold bg-white shadow text-red-600 transition">매수</button>
+                    <button onclick="setTradeType('sell')" id="tab-sell" class="flex-1 py-2 rounded-md text-sm font-bold text-gray-500 hover:text-blue-600 transition">매도</button>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">수량</label>
+                        <div class="flex items-center">
+                            <input type="number" id="trade-qty" value="1" min="1" class="flex-grow p-2 border border-gray-300 rounded-l-lg text-center focus:outline-none focus:border-indigo-500" oninput="calcTotal()">
+                            <button onclick="setMaxQty()" class="px-3 py-2 bg-gray-200 text-xs font-bold text-gray-600 rounded-r-lg hover:bg-gray-300">최대</button>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">주문 총액</span>
+                        <span id="trade-total" class="font-bold">0원</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <span>가용 자산</span>
+                        <span id="available-asset">0원</span>
+                    </div>
+                </div>
+
+                <button id="btn-execute" onclick="executeOrder()" class="w-full mt-6 bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg shadow transition">
+                    매수 주문
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, runTransaction, serverTimestamp, increment, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- 1. 설정 및 데이터 ---
+        const config = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'stock-sim-v2';
+        
+        const app = initializeApp(config);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // ** 사용자 명단 데이터베이스 (파일 내용 반영) **
+        const USERS_DB = [
+            // 교직원 (일부 샘플)
+            { name: "김진철", email: "paperlens@pess.cnehs.kr", role: "admin" },
+            { name: "황석균", email: "hsk@pess.cnehs.kr", role: "admin" },
+            { name: "김동해", email: "kimdong1014@pess.cnehs.kr", role: "admin" },
+            { name: "이수환", email: "juventa27@pess.cnehs.kr", role: "admin" },
+            { name: "이윤숙", email: "sweetys0917@pess.cnehs.kr", role: "admin" },
+            { name: "이정원", email: "gg1887@pess.cnehs.kr", role: "admin" },
+            { name: "이소영", email: "soyoung35@pess.cnehs.kr", role: "admin" },
+            { name: "조아라", email: "ara1129@pess.cnehs.kr", role: "admin" },
+            { name: "윤준식", email: "yjs2763@pess.cnehs.kr", role: "admin" },
+            { name: "정기엽", email: "jgy8327@pess.cnehs.kr", role: "admin" },
+            { name: "정예지", email: "yejiemong8023@pess.cnehs.kr", role: "admin" },
+            { name: "최지혜", email: "jh5076@pess.cnehs.kr", role: "admin" },
+            { name: "최효정", email: "lovsund@pess.cnehs.kr", role: "admin" },
+            { name: "하미경", email: "mk3324@pess.cnehs.kr", role: "admin" },
+            // 1학년 (일부 샘플)
+            { name: "곽규상", email: "kgs112929@pess.cnehs.kr", role: "student" },
+            { name: "강율희", email: "mini22@pess.cnehs.kr", role: "student" },
+            { name: "강동현", email: "ian0502@pess.cnehs.kr", role: "student" },
+            { name: "강선웅", email: "masterung2025@pess.cnehs.kr", role: "student" },
+            { name: "강수현", email: "dg251203@pess.cnehs.kr", role: "student" },
+            { name: "김기윤", email: "giyun09@pess.cnehs.kr", role: "student" },
+            { name: "권순혁", email: "tangerinelover09@pess.cnehs.kr", role: "student" },
+            { name: "김대연", email: "kdy96369@pess.cnehs.kr", role: "student" },
+            { name: "김규성", email: "kimkyusung0319@pess.cnehs.kr", role: "student" },
+            // 2학년 (일부 샘플)
+            { name: "김경렬", email: "kkr1129@pess.cnehs.kr", role: "student" },
+            { name: "강은성", email: "rkd2022@pess.cnehs.kr", role: "student" },
+            { name: "강성현", email: "rkdtjdgus08@pess.cnehs.kr", role: "student" },
+            { name: "김다윗", email: "dawit0213@pess.cnehs.kr", role: "student" },
+            { name: "곽수웅", email: "kswoong@pess.cnehs.kr", role: "student" },
+            { name: "곽문곤", email: "mungongwag091@pess.cnehs.kr", role: "student" },
+            { name: "김기영", email: "rlarldud@pess.cnehs.kr", role: "student" },
+            { name: "김나율", email: "yyul08@pess.cnehs.kr", role: "student" },
+            { name: "김도현", email: "rlaehgus7767@pess.cnehs.kr", role: "student" },
+            { name: "권하경", email: "hagyeong@pess.cnehs.kr", role: "student" },
+            // 3학년 (일부 샘플)
+            { name: "강명규", email: "kmk@pess.cnehs.kr", role: "student" },
+            { name: "김재민", email: "ndcjm0722@pess.cnehs.kr", role: "student" },
+            { name: "김민세", email: "min0615@pess.cnehs.kr", role: "student" },
+            { name: "고민석", email: "minseokqwert@pess.cnehs.kr", role: "student" },
+            { name: "김두현", email: "duhyun1226@pess.cnehs.kr", role: "student" },
+            { name: "강수환", email: "rkdtnghks8275@pess.cnehs.kr", role: "student" },
+            { name: "김건호", email: "geonho@pess.cnehs.kr", role: "student" },
+            { name: "곽민성", email: "kawk2961@pess.cnehs.kr", role: "student" },
+            { name: "김동욱", email: "namg55236@pess.cnehs.kr", role: "student" },
+            // 테스트용
+            { name: "테스터", email: "test@school.kr", role: "admin" }
+        ];
+
+        // 37개 종목 초기 데이터
+        const INITIAL_STOCKS = [
+            { code: "005930", name: "삼성전자", price: 72500 }, { code: "000660", name: "SK하이닉스", price: 132000 },
+            { code: "035420", name: "NAVER", price: 205000 }, { code: "035720", name: "카카오", price: 54000 },
+            { code: "006400", name: "삼성SDI", price: 430000 }, { code: "011070", name: "LG이노텍", price: 230000 },
+            { code: "005380", name: "현대차", price: 185000 }, { code: "000270", name: "기아", price: 88000 },
+            { code: "373220", name: "LG에너지솔루션", price: 410000 }, { code: "003670", name: "포스코퓨처엠", price: 320000 },
+            { code: "012450", name: "한화에어로스페이스", price: 125000 }, { code: "079550", name: "LIG넥스원", price: 130000 },
+            { code: "042660", name: "한화오션", price: 28000 }, { code: "329180", name: "HD현대중공업", price: 115000 },
+            { code: "010140", name: "삼성중공업", price: 7800 }, { code: "066570", name: "HD현대미포", price: 85000 },
+            { code: "005490", name: "POSCO홀딩스", price: 440000 }, { code: "004020", name: "현대제철", price: 34000 },
+            { code: "004600", name: "고려아연", price: 480000 }, { code: "051910", name: "LG화학", price: 470000 },
+            { code: "096770", name: "SK이노베이션", price: 135000 }, { code: "011170", name: "롯데케미칼", price: 140000 },
+            { code: "009830", name: "한화솔루션", price: 32000 }, { code: "105560", name: "KB금융", price: 58000 },
+            { code: "055550", name: "신한지주", price: 42000 }, { code: "000810", name: "삼성화재", price: 260000 },
+            { code: "323410", name: "카카오뱅크", price: 26000 }, { code: "207940", name: "삼성바이오로직스", price: 760000 },
+            { code: "068270", name: "셀트리온", price: 180000 }, { code: "000100", name: "유한양행", price: 65000 },
+            { code: "004170", name: "신세계", price: 170000 }, { code: "023530", name: "롯데쇼핑", price: 72000 },
+            { code: "097950", name: "CJ제일제당", price: 310000 }, { code: "352820", name: "HYBE", price: 220000 },
+            { code: "035900", name: "JYP Ent.", price: 95000 }, { code: "041510", name: "에스엠", price: 90000 },
+            { code: "122870", name: "YG PLUS", price: 5500 }
+        ];
+
+        // 뉴스 생성용 데이터
+        const NEWS_HEADLINES = [
+            { type: 'good', text: "{name}, 3분기 실적 '어닝 서프라이즈' 달성" },
+            { type: 'good', text: "{name}, 글로벌 대기업과 대규모 공급 계약 체결" },
+            { type: 'good', text: "외국인 투자자, {name} 10일 연속 순매수 행진" },
+            { type: 'bad', text: "{name}, 원자재 가격 상승으로 수익성 악화 우려" },
+            { type: 'bad', text: "{name}, 주요 생산 라인 일시 가동 중단 소식" },
+            { type: 'bad', text: "공매도 세력 타겟 된 {name}, 주가 하방 압력" },
+            { type: 'neutral', text: "{name}, 신규 사업 진출 선언... 시장 반응은 '글쎄'" },
+            { type: 'good', text: "정부, {name} 관련 산업 규제 대폭 완화 발표" }
+        ];
+
+        // 상태 변수
+        let currentUser = null;
+        let marketData = {}; // { code: { price, change, rate } }
+        let userPortfolio = { cash: 50000000, holdings: {} };
+        let tradeState = { type: 'buy', code: null };
+        let gameState = { day: 1, isOpen: false };
+
+        // --- 2. 초기화 및 인증 로직 ---
+
+        async function login(e) {
+            e.preventDefault(); // 중요: 폼 제출 시 새로고침 방지
+            const name = document.getElementById('login-name').value.trim();
+            const email = document.getElementById('login-email').value.trim().toLowerCase(); // 소문자로 변환하여 비교
+
+            // 1. 명단 확인
+            let userRecord = USERS_DB.find(u => u.name === name && u.email === email);
+            
+            // 2. 명단에 없지만 학교 도메인이면 자동 통과 (예외 처리)
+            if (!userRecord) {
+                if (email.endsWith('@pess.cnehs.kr') || email.endsWith('@nonsandaegeon.cnehs.kr')) {
+                    userRecord = { name: name, email: email, role: 'student' };
+                } else if (email !== "test@school.kr") {
+                    document.getElementById('login-msg').textContent = "학교 이메일이 아니거나 명단에 없습니다.";
+                    document.getElementById('login-msg').classList.remove('text-green-500');
+                    document.getElementById('login-msg').classList.add('text-red-500');
+                    return;
+                }
+            }
+
+            try {
+                // Firebase 익명 로그인 (실제로는 이메일 인증 등을 써야 하나 편의상 익명 + ID 매핑)
+                if (!auth.currentUser) {
+                    await signInAnonymously(auth);
+                }
+                
+                // Firestore에 사용자 프로필 생성/로드
+                // 이메일을 문서 ID로 사용하여 고유성 보장 (특수문자 제거)
+                const docId = email.replace(/[^a-zA-Z0-9]/g, '_'); 
+                const userRef = doc(db, `artifacts/${appId}/users/${docId}/profile`);
+                
+                const snap = await getDoc(userRef);
+                if (!snap.exists()) {
+                    await setDoc(userRef, {
+                        name: name,
+                        email: email,
+                        role: userRecord ? userRecord.role : 'student',
+                        cash: 50000000, // 초기 자본 5천만원
+                        createdAt: serverTimestamp()
+                    });
+                }
+
+                // 로그인 성공 처리
+                currentUser = { uid: docId, name, email, role: snap.exists() ? snap.data().role : (userRecord?.role || 'student') };
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('game-screen').classList.remove('hidden');
+                
+                setupUI();
+                startRealtimeSync();
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('login-msg').textContent = "로그인 중 오류가 발생했습니다.";
+            }
+        }
+
+        window.logout = () => {
+            auth.signOut();
+            location.reload();
+        };
+
+        // --- 3. 실시간 동기화 (Core Logic) ---
+
+        function startRealtimeSync() {
+            // A. 시장 데이터 구독 (모든 유저 공통)
+            const marketRef = doc(db, `artifacts/${appId}/public/market_state`);
+            onSnapshot(marketRef, (doc) => {
+                if (doc.exists()) {
+                    const data = doc.data();
+                    marketData = data.stocks || {};
+                    gameState = { day: data.day || 1, isOpen: data.isOpen };
+                    updateMarketUI();
+                    
+                    // 내가 관리자이고, 데이터가 없으면 초기화
+                    if (Object.keys(marketData).length === 0 && currentUser.role === 'admin') {
+                        initMarketData();
+                    }
+                } else if (currentUser.role === 'admin') {
+                    initMarketData(); // 최초 실행 시 데이터 생성
+                }
+            });
+
+            // B. 내 포트폴리오 구독
+            const myRef = doc(db, `artifacts/${appId}/users/${currentUser.uid}/profile`);
+            onSnapshot(myRef, (doc) => {
+                if (doc.exists()) {
+                    const data = doc.data();
+                    userPortfolio = {
+                        cash: data.cash,
+                        holdings: data.holdings || {}
+                    };
+                    updatePortfolioUI();
+                }
+            });
+
+            // C. 뉴스 구독
+            const newsRef = doc(db, `artifacts/${appId}/public/news`);
+            onSnapshot(newsRef, (doc) => {
+                if (doc.exists()) {
+                    const news = doc.data().items || [];
+                    updateNewsUI(news);
+                }
+            });
+        }
+
+        // --- 4. 관리자 기능 (Admin Only) ---
+
+        window.adminFunc = async (action) => {
+            if (currentUser.role !== 'admin') return;
+            const marketRef = doc(db, `artifacts/${appId}/public/market_state`);
+            
+            if (action === 'start') {
+                // 시뮬레이션 시작 (1일차 09:00)
+                await updateDoc(marketRef, { day: 1, isOpen: true, startTime: serverTimestamp() });
+                startAutoSimulation(); // 관리자 브라우저에서 루프 시작 (서버 대용)
+            } else if (action === 'nextDay') {
+                const newDay = gameState.day + 1;
+                await updateDoc(marketRef, { day: newDay, isOpen: true });
+            } else if (action === 'reset') {
+                initMarketData();
+                // 뉴스 초기화
+                setDoc(doc(db, `artifacts/${appId}/public/news`), { items: [] });
+            }
+        };
+
+        async function initMarketData() {
+            const initialData = {};
+            INITIAL_STOCKS.forEach(s => {
+                initialData[s.code] = {
+                    name: s.name,
+                    price: s.price,
+                    basePrice: s.price, // 전일 종가
+                    change: 0,
+                    rate: 0
+                };
+            });
+            await setDoc(doc(db, `artifacts/${appId}/public/market_state`), {
+                day: 1,
+                isOpen: false,
+                stocks: initialData
+            });
+        }
+
+        // --- 5. 시뮬레이션 로직 (관리자 클라이언트에서 구동) ---
+        // 실제로는 클라우드 함수가 필요하지만, 여기선 관리자 중 한 명이 접속해있으면 돌아가는 방식
+        
+        let simInterval;
+        function startAutoSimulation() {
+            if (simInterval) clearInterval(simInterval);
+            
+            // 5초마다 주가 변동 및 뉴스 발생
+            simInterval = setInterval(async () => {
+                if (!gameState.isOpen) return;
+
+                // 1. 주가 변동 로직
+                const updates = {};
+                let newsEvents = [];
+                
+                Object.keys(marketData).forEach(code => {
+                    const stock = marketData[code];
+                    // -2% ~ +2% 랜덤 변동
+                    const volatility = 0.02;
+                    const changePct = (Math.random() * 2 - 1) * volatility;
+                    let newPrice = Math.round(stock.price * (1 + changePct));
+                    
+                    // 뉴스 발생 확률 (종목당 5%)
+                    if (Math.random() < 0.05) {
+                        const template = NEWS_HEADLINES[Math.floor(Math.random() * NEWS_HEADLINES.length)];
+                        const impact = template.type === 'good' ? 0.05 : (template.type === 'bad' ? -0.05 : 0);
+                        newPrice = Math.round(newPrice * (1 + impact));
+                        
+                        newsEvents.push({
+                            time: new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'}),
+                            text: template.text.replace("{name}", stock.name),
+                            type: template.type
+                        });
+                    }
+
+                    updates[`stocks.${code}.price`] = newPrice;
+                    updates[`stocks.${code}.change`] = newPrice - stock.basePrice;
+                    updates[`stocks.${code}.rate`] = ((newPrice - stock.basePrice) / stock.basePrice) * 100;
+                });
+
+                // Firestore 업데이트
+                const marketRef = doc(db, `artifacts/${appId}/public/market_state`);
+                await updateDoc(marketRef, updates);
+
+                // 뉴스 업데이트
+                if (newsEvents.length > 0) {
+                    const newsRef = doc(db, `artifacts/${appId}/public/news`);
+                    // 배열 앞에 추가 (최신순)
+                    const snap = await getDoc(newsRef);
+                    let currentNews = snap.exists() ? snap.data().items : [];
+                    const newNewsList = [...newsEvents, ...currentNews].slice(0, 20); // 최대 20개 유지
+                    await updateDoc(newsRef, { items: newNewsList });
+                }
+
+            }, 5000); // 5초 = 시뮬레이션 상 30분 정도로 가정
+        }
+
+
+        // --- 6. 거래 기능 ---
+
+        window.openTradeModal = (code) => {
+            if (!gameState.isOpen) {
+                alert("현재 장이 마감되었습니다. (09:00 ~ 15:30)");
+                return;
+            }
+            const stock = marketData[code];
+            tradeState.code = code;
+            tradeState.type = 'buy';
+            
+            document.getElementById('modal-stock-name').innerText = stock.name;
+            document.getElementById('modal-stock-code').innerText = code;
+            document.getElementById('trade-qty').value = 1;
+            
+            updateModalUI();
+            document.getElementById('trade-modal').classList.remove('hidden');
+        };
+
+        window.setTradeType = (type) => {
+            tradeState.type = type;
+            const btnBuy = document.getElementById('tab-buy');
+            const btnSell = document.getElementById('tab-sell');
+            const btnExec = document.getElementById('btn-execute');
+            
+            if (type === 'buy') {
+                btnBuy.className = "flex-1 py-2 rounded-md text-sm font-bold bg-white shadow text-red-600 transition";
+                btnSell.className = "flex-1 py-2 rounded-md text-sm font-bold text-gray-500 hover:text-blue-600 transition";
+                btnExec.className = "w-full mt-6 bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg shadow transition";
+                btnExec.innerText = "매수 주문";
+            } else {
+                btnSell.className = "flex-1 py-2 rounded-md text-sm font-bold bg-white shadow text-blue-600 transition";
+                btnBuy.className = "flex-1 py-2 rounded-md text-sm font-bold text-gray-500 hover:text-red-600 transition";
+                btnExec.className = "w-full mt-6 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow transition";
+                btnExec.innerText = "매도 주문";
+            }
+            updateModalUI();
+        };
+
+        window.calcTotal = () => updateModalUI();
+
+        function updateModalUI() {
+            const stock = marketData[tradeState.code];
+            const price = stock.price;
+            const qty = parseInt(document.getElementById('trade-qty').value) || 0;
+            const total = price * qty;
+            
+            document.getElementById('modal-price').innerText = price.toLocaleString();
+            document.getElementById('trade-total').innerText = total.toLocaleString() + "원";
+            
+            // 보유량/가능수량 체크
+            const myHolding = userPortfolio.holdings[tradeState.code] || 0;
+            if (tradeState.type === 'buy') {
+                document.getElementById('available-asset').innerText = "가용: " + userPortfolio.cash.toLocaleString() + "원";
+            } else {
+                document.getElementById('available-asset').innerText = "보유: " + myHolding + "주";
+            }
+        }
+
+        window.setMaxQty = () => {
+            const stock = marketData[tradeState.code];
+            if (tradeState.type === 'buy') {
+                const max = Math.floor(userPortfolio.cash / stock.price);
+                document.getElementById('trade-qty').value = max;
+            } else {
+                const holding = userPortfolio.holdings[tradeState.code] || 0;
+                document.getElementById('trade-qty').value = holding;
+            }
+            updateModalUI();
+        }
+
+        window.executeOrder = async () => {
+            const qty = parseInt(document.getElementById('trade-qty').value);
+            if (qty <= 0) return alert("수량을 입력하세요.");
+            
+            const stock = marketData[tradeState.code];
+            const total = stock.price * qty;
+            const userRef = doc(db, `artifacts/${appId}/users/${currentUser.uid}/profile`);
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const userDoc = await transaction.get(userRef);
+                    if (!userDoc.exists()) throw "User data missing";
+                    
+                    const userData = userDoc.data();
+                    const holdings = userData.holdings || {};
+                    let currentCash = userData.cash;
+
+                    if (tradeState.type === 'buy') {
+                        if (currentCash < total) throw "잔액이 부족합니다.";
+                        currentCash -= total;
+                        holdings[tradeState.code] = (holdings[tradeState.code] || 0) + qty;
+                    } else {
+                        if ((holdings[tradeState.code] || 0) < qty) throw "주식이 부족합니다.";
+                        currentCash += total;
+                        holdings[tradeState.code] -= qty;
+                        if (holdings[tradeState.code] === 0) delete holdings[tradeState.code];
+                    }
+
+                    transaction.update(userRef, { cash: currentCash, holdings: holdings });
+                });
+                closeModal();
+                // alert("주문이 체결되었습니다."); // 사용자 경험을 위해 생략 가능
+            } catch (e) {
+                alert("주문 실패: " + e);
+            }
+        };
+
+        window.closeModal = () => document.getElementById('trade-modal').classList.add('hidden');
+
+
+        // --- 7. 화면 업데이트 (Renderer) ---
+
+        function setupUI() {
+            document.getElementById('user-name-display').innerText = currentUser.name;
+            document.getElementById('user-role-display').innerText = currentUser.role === 'admin' ? '관리자(선생님)' : '학생';
+            if (currentUser.role === 'admin') {
+                document.getElementById('admin-panel').classList.remove('hidden');
+            }
+        }
+
+        function updateMarketUI() {
+            // 상단 상태바
+            const badge = document.getElementById('market-status-badge');
+            if (gameState.isOpen) {
+                badge.innerText = "시장 진행 중 (09:00 ~ 15:30)";
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 animate-pulse";
+            } else {
+                badge.innerText = "장 마감";
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700";
+            }
+            document.getElementById('simulation-time').innerText = `${gameState.day}일차 실시간`;
+
+            // 주식 리스트
+            const listEl = document.getElementById('stock-list');
+            listEl.innerHTML = ''; // 초기화 (리액트 방식이 아니라 전체 갱신)
+            
+            Object.keys(marketData).forEach(code => {
+                const s = marketData[code];
+                const colorClass = s.rate > 0 ? 'price-up' : (s.rate < 0 ? 'price-down' : 'text-gray-500');
+                const sign = s.rate > 0 ? '▲' : (s.rate < 0 ? '▼' : '');
+                
+                const div = document.createElement('div');
+                div.className = "grid grid-cols-12 gap-2 px-4 py-3 items-center hover:bg-gray-50 transition border-b border-gray-50";
+                div.innerHTML = `
+                    <div class="col-span-4 font-medium text-gray-800">${s.name}<span class="block text-xs text-gray-400">${code}</span></div>
+                    <div class="col-span-3 text-right font-bold ${colorClass}">${s.price.toLocaleString()}</div>
+                    <div class="col-span-3 text-right text-xs ${colorClass}">${sign} ${s.rate.toFixed(2)}%</div>
+                    <div class="col-span-2 text-center">
+                        <button onclick="openTradeModal('${code}')" class="bg-gray-100 hover:bg-indigo-100 text-indigo-600 px-3 py-1 rounded text-xs font-bold transition">주문</button>
+                    </div>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+
+        function updatePortfolioUI() {
+            // 현금 및 총 자산 계산
+            let stockValuation = 0;
+            const holdingsDiv = document.getElementById('portfolio-list');
+            holdingsDiv.innerHTML = '';
+
+            Object.keys(userPortfolio.holdings).forEach(code => {
+                const qty = userPortfolio.holdings[code];
+                const currentPrice = marketData[code]?.price || 0;
+                const value = qty * currentPrice;
+                stockValuation += value;
+
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center p-3 bg-gray-50 rounded-lg";
+                div.innerHTML = `
+                    <div>
+                        <p class="font-bold text-gray-800 text-sm">${marketData[code]?.name || code}</p>
+                        <p class="text-xs text-gray-500">${qty}주</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-bold text-gray-800 text-sm">${value.toLocaleString()}원</p>
+                    </div>
+                `;
+                holdingsDiv.appendChild(div);
+            });
+
+            const total = userPortfolio.cash + stockValuation;
+            const profit = total - 50000000;
+            const profitRate = (profit / 50000000) * 100;
+
+            document.getElementById('cash-balance').innerText = Math.round(userPortfolio.cash).toLocaleString();
+            document.getElementById('total-asset').innerText = Math.round(total).toLocaleString();
+            
+            const profitEl = document.getElementById('total-profit');
+            profitEl.innerText = `${Math.round(profit).toLocaleString()} (${profitRate.toFixed(2)}%)`;
+            profitEl.className = profit >= 0 ? "text-lg font-semibold price-up" : "text-lg font-semibold price-down";
+        }
+
+        function updateNewsUI(newsList) {
+            const ticker = document.getElementById('news-ticker');
+            if (newsList.length > 0) {
+                // 최신 뉴스 하나를 티커에 표시
+                const latest = newsList[0];
+                const typeIcon = latest.type === 'good' ? '🔴 [호재]' : (latest.type === 'bad' ? '🔵 [악재]' : '⚪ [정보]');
+                ticker.innerText = `${latest.time} ${typeIcon} ${latest.text}`;
+            }
+        }
+
+        // 초기화 이벤트
+        document.getElementById('login-form').addEventListener('submit', login);
+
+        async function initFirebase() {
+            try {
+                if (!app) {
+                    app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+                }
+
+                const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        console.log("Firebase Auth Ready (Background)");
+                    }
+                });
+            } catch (error) {
+                console.error("Firebase Init Error:", error);
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', initFirebase);
+
+    </script>
+</body>
+</html>
